@@ -1,6 +1,6 @@
 import pytest
 
-from asofar.parser import paragraphs, strip_boilerplate, with_offsets
+from asofar.parser import paragraphs, parse, strip_boilerplate, with_offsets
 
 BOOK = [
     "The Project Gutenberg eBook of Tiny\n",
@@ -40,3 +40,33 @@ def test_paragraphs_group_lines_and_skip_blank_ones() -> None:
         (2, 17, ["  one two \r\n", "three\r\n"]),
         (23, 27, ["four\r\n"]),
     ]
+
+
+def test_parse_gives_one_unit_per_paragraph_with_its_chapter() -> None:
+    units = list(parse(BOOK))
+    assert [(u.sequence, u.chapter_number, u.content) for u in units] == [
+        (0, 1, "It was a dark night."),
+        (1, 2, "Morning came."),
+    ]
+
+
+def test_offsets_slice_the_original_text() -> None:
+    text = "".join(BOOK)
+    first = next(parse(BOOK))
+    assert text[first.char_start : first.char_end] == "It was a dark\nnight."
+
+
+def test_text_before_the_first_chapter_has_no_chapter() -> None:
+    lines = [BOOK[2], "A preface.\n", "\n", *BOOK[3:]]
+    assert next(parse(lines)).chapter_number is None
+
+
+def test_an_indented_heading_is_not_a_heading() -> None:
+    lines = [BOOK[2], "\n", "    CHAPTER I\n", "\n", "Text.\n"]
+    assert [u.content for u in parse(lines)] == ["CHAPTER I", "Text."]
+
+
+def test_parse_reads_lazily() -> None:
+    lines = iter(BOOK)
+    next(parse(lines))
+    assert list(lines) == BOOK[9:]
