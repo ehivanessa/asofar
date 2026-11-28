@@ -5,7 +5,7 @@ from asofar.models import TextUnit
 
 START_MARKER = "*** START OF THE PROJECT GUTENBERG EBOOK"
 END_MARKER = "*** END OF THE PROJECT GUTENBERG EBOOK"
-HEADING = re.compile(r"CHAPTER [IVXLCDM]+\.?")
+HEADING = re.compile(r"CHAPTER [IVXLCDM]+\.?\]?", re.IGNORECASE)
 
 Line = tuple[int, str]
 Paragraph = tuple[int, int, list[str]]
