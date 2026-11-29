@@ -7,7 +7,8 @@ you have already read. Register a book, tell it where you are, and ask
 anything. It answers with citations to passages you have already seen, and
 when the answer lies ahead of your position it says so rather than spoiling it.
 
-**Status:** early development. The data models are in; the text parser is next.
+**Status:** early development. The data models and the streaming text parser are in; the
+`parse` command-line tool is next.
 
 ## The problem
 
@@ -35,6 +36,33 @@ Two Pydantic models in `src/asofar/models.py`:
 
 Both reject bad input instead of passing it on; `tests/test_models.py` shows
 how.
+
+## Parsing a book
+
+`parse` turns the lines of a Project Gutenberg text into `TextUnit`s, one paragraph at a time, and
+only reads as far as you ask. From the repository root:
+
+```pycon
+>>> from itertools import islice
+>>> from textwrap import shorten
+>>> from asofar.files import open_book
+>>> from asofar.parser import parse
+>>> with open_book("tests/fixtures/pride_and_prejudice.txt") as lines:
+...     for unit in islice(parse(lines), 138, 140):
+...         print(unit.sequence, unit.chapter_number, unit.char_start, shorten(unit.content, 50))
+138 1 35962 It is a truth universally acknowledged, that [...]
+139 1 36083 However little known the feelings or views [...]
+
+```
+
+The parser never holds the book whole: it takes one line at a time and keeps one paragraph, so
+memory does not grow with the book. `tests/test_streaming.py` measures it with `tracemalloc` on
+generated books: the most memory Python holds at once is about 34 KiB for a 1.0 MB book and about
+34 KiB for a 38.4 MB one (*War and Peace* is 3.4 MB), against about 5 MB if every unit of the 1.0 MB
+book were kept. Run `uv run pytest tests/test_streaming.py -s` to see the numbers on your machine.
+
+Where the parser gets real books wrong is listed in
+[docs/parser-failure-modes.md](docs/parser-failure-modes.md).
 
 ## Development
 
