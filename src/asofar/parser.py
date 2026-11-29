@@ -1,3 +1,10 @@
+"""Turn a Project Gutenberg text into TextUnits without holding the book in memory.
+
+The parser is a chain of generators, each pulling one item at a time from the one before:
+`with_offsets`, `strip_boilerplate`, `paragraphs` and, on top, `parse`. Nothing runs until
+the end of the chain asks for an item, and no stage holds more than one paragraph.
+"""
+
 import re
 from collections.abc import Iterable, Iterator
 
@@ -51,7 +58,19 @@ def paragraphs(lines: Iterable[Line]) -> Iterator[Paragraph]:
 
 
 def parse(lines: Iterable[str]) -> Iterator[TextUnit]:
-    """Turn the lines of a Gutenberg text into TextUnits, one paragraph at a time."""
+    """Turn the lines of a Gutenberg text into TextUnits, one paragraph at a time.
+
+    `lines` is any iterable of lines that keep their line endings, such as the file that
+    `open_book` yields. The text before the START marker and from the END marker on is skipped.
+    A one-line paragraph like `CHAPTER II.` moves the chapter counter on instead of becoming a
+    unit; every other paragraph is yielded as a `TextUnit` with its `sequence`, its chapter
+    (`None` before the first heading) and its character offsets.
+
+    Nothing is read until the first unit is asked for, and only one paragraph is held at a time,
+    so memory does not grow with the size of the book. For the same reason a text without a START
+    marker raises `ValueError` when the first unit is asked for, not when `parse` is called.
+    """
+
     chapter = 0
     sequence = 0
     for start, end, block in paragraphs(strip_boilerplate(with_offsets(lines))):

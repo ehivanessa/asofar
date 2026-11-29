@@ -13,6 +13,8 @@ FIXTURES = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 
 @timed
 def report(path: Path) -> None:
+    """Parse one book and print its unit and chapter counts and whether its offsets hold."""
+
     with open_book(path) as file:
         lines = list(file)
     text = "".join(lines)
@@ -31,6 +33,8 @@ def report(path: Path) -> None:
 
 
 def main() -> None:
+    """Report on every book in the fixtures folder."""
+
     logging.basicConfig(level=logging.INFO, format="  %(message)s")
     for path in sorted(FIXTURES.glob("*.txt")):
         report(path)

@@ -76,3 +76,9 @@ def test_other_spellings_of_a_heading_are_still_headings() -> None:
     for heading in ("Chapter XLVI.", "Chapter I.]"):
         lines = [BOOK[2], "\n", f"{heading}\n", "\n", "Text.\n"]
         assert [(u.chapter_number, u.content) for u in parse(lines)] == [(1, "Text.")]
+
+
+def test_a_missing_start_marker_is_reported_when_the_first_unit_is_asked_for() -> None:
+    units = parse(["just text\n"])
+    with pytest.raises(ValueError, match="START"):
+        next(units)
