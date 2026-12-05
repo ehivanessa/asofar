@@ -8,6 +8,7 @@ the end of the chain asks for an item, and no stage holds more than one paragrap
 import re
 from collections.abc import Iterable, Iterator
 
+from asofar.errors import MalformedBookError
 from asofar.models import TextUnit
 
 START_MARKER = "*** START OF THE PROJECT GUTENBERG EBOOK"
@@ -37,7 +38,7 @@ def strip_boilerplate(lines: Iterable[Line]) -> Iterator[Line]:
         else:
             yield offset, line
     if not inside:
-        raise ValueError("no START marker found")
+        raise MalformedBookError("no START marker found")
 
 
 def paragraphs(lines: Iterable[Line]) -> Iterator[Paragraph]:
