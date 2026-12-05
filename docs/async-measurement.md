@@ -35,10 +35,16 @@ With a pretend slow disk (`SLOW_READ = 0.2`), one book is still no faster with a
 
 ## Result
 
-- **One thread hop:** It did not consistently improve performance. On the first run, it was 2.00x as slow on A Modest Proposal, 0.93x on Pride and Prejudice, and 1.00x on War and Peace. On the second run, the ratios were 1.01x, 0.96x and 1.00x respectively. None of the improvements reached my required 10%.
+- **One thread hop:** It did not consistently improve performance. On the first run, it was 2.00x as slow on A Modest Proposal, 0.93x on Pride and Prejudice, and 1.00x on War and Peace. On the second run, the ratios were 1.01x, 0.96x and 1.00x respectively. No fixture showed an improvement of at least 10%.
+
 - **Measurement spreads:** Even where one thread hop was faster, the difference between medians was smaller than the larger spread of the two methods. For example, on the second Pride and Prejudice run, the improvement was 9.1 ms, while the larger spread was 17.0 ms.
-- **A hop per line:** This was consistently much slower than synchronous ingestion. The slowdown ranged from 1.70x to 180.71x across the two runs and three books. The overhead of repeatedly handing work to a thread outweighs any benefit.
+
+- **Reading time:** Reading the lines alone took 4.7 ms out of 33.9 ms for Pride and Prejudice (about 14%), and 25.7 ms out of 150.0 ms for War and Peace (about 17%). This gives an indication of the maximum potential saving from eliminating the reading portion entirely. Even that would only be a modest improvement, and reading also involves decoding, which is CPU work.
+
+- **A hop per line:** This was much slower than synchronous ingestion. On the first run (real disk), it was approximately 56 to 181 times slower. On the second run (with the pretend slow disk), it was approximately 1.70 to 31.32 times slower. The repeated thread handoffs introduce substantial overhead.
+
 - **All three books together:** Without an artificial delay, `gather` took 178.8 ms compared with 190.7 ms sequentially (0.94x). The 11.9 ms difference is smaller than the larger spread of 39.4 ms, so this is not convincing evidence of an improvement.
+
 - **With a pretend slow disk (`SLOW_READ = 0.2`):** One book was still not meaningfully faster with one thread hop. However, processing all three books with `gather` took 418.5 ms compared with 910.2 ms sequentially (0.46x). This demonstrates that independent waits can overlap when there is substantial waiting time. It does not show that ordinary local-file ingestion benefits from async.
 
 ## Decision
