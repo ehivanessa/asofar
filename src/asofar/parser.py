@@ -69,7 +69,7 @@ def parse(lines: Iterable[str]) -> Iterator[TextUnit]:
 
     Nothing is read until the first unit is asked for, and only one paragraph is held at a time,
     so memory does not grow with the size of the book. For the same reason a text without a START
-    marker raises `ValueError` when the first unit is asked for, not when `parse` is called.
+    marker raises `MalformedBookError` when the first unit is asked for, not when `parse` is called.
     """
 
     chapter = 0
