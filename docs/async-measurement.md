@@ -11,3 +11,9 @@ I move an async version into `src/` only if, on every fixture, its median time i
 ## Expectation (written before measuring)
 
 Little or no gain. One book is one file read and parsing is CPU work, so there is nothing independent to overlap.
+
+## Predictions for the variants (written before running the script)
+
+- One thread hop against sync: about the same.
+- A hop per line against sync: slower, by an amount I can't guess.
+- `gather` over the three books against one after another: no faster, because parsing is CPU work.
