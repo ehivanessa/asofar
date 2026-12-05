@@ -24,26 +24,30 @@ Little or no gain. One book is one file read and parsing is CPU work, so there i
 
 | | A Modest Proposal | Pride and Prejudice | War and Peace |
 |---|---|---|---|
-| read the lines only | 0.3 (0.1) | 2.9 (0.3) | 18.0 (5.4) |
-| sync: read + parse | 0.6 (0.1) | 20.0 (10.2) | 110.9 (10.4) |
-| async: one thread hop | 1.0 (0.2) | 27.3 (9.3) | 117.1 (23.6) |
-| async: a hop per line | 98.0 (2.0) | 1985.3 (50.2) | 8495.8 (73.2) |
+| read the lines only | 0.5 (1.5) | 4.7 (0.9) | 25.7 (6.1) |
+| sync: read + parse | 0.6 (0.1) | 33.9 (15.0) | 150.0 (37.7) |
+| async: one thread hop | 1.2 (0.8) | 31.5 (6.3) | 150.3 (30.2) |
+| async: a hop per line | 111.2 (13.4) | 1899.9 (125.8) | 8479.9 (316.9) |
 
-All three books together: 115.1 (34.4) one after another, 140.1 (12.6) with `gather` and a thread each.
+All three books together: 190.7 (39.4) one after another, 178.8 (26.5) with `gather` and a thread each.
 
-With a pretend slow disk (`SLOW_READ = 0.2`), one book is still no faster with async (War and Peace: x1.05 of sync), but all three together take 755.7 (41.1) one after another and 350.3 (45.8) with `gather`.
+With a pretend slow disk (`SLOW_READ = 0.2`), one book is still no faster with async (`one hop` is x1.01, x0.96 and x1.00 of sync on the three books), but all three together take 910.2 (124.7) one after another and 418.5 (94.2) with `gather`.
 
 ## Result
 
-- Reading the lines is about 15% of the work on the two big books. That is the most async could ever save, and part of it is decoding, which is CPU work, not waiting.
-- One thread hop was not clearly faster than sync (x1.06 to x1.60), and on the two big books the gap between the medians is smaller than the spread.
-- A hop per line was 77 to 155 times slower: every hop costs more than the read it wraps.
-- `gather` over the three books took x1.22 of the sequential time: the threads share the GIL and parsing is CPU work.
-- With a 0.2 s wait per book, `gather` took x0.46 of the time: waits overlap, and one book has only one wait.
+- **One thread hop:** It did not consistently improve performance. On the first run, it was 2.00x as slow on A Modest Proposal, 0.93x on Pride and Prejudice, and 1.00x on War and Peace. On the second run, the ratios were 1.01x, 0.96x and 1.00x respectively. None of the improvements reached my required 10%.
+- **Measurement spreads:** Even where one thread hop was faster, the difference between medians was smaller than the larger spread of the two methods. For example, on the second Pride and Prejudice run, the improvement was 9.1 ms, while the larger spread was 17.0 ms.
+- **A hop per line:** This was consistently much slower than synchronous ingestion. The slowdown ranged from 1.70x to 180.71x across the two runs and three books. The overhead of repeatedly handing work to a thread outweighs any benefit.
+- **All three books together:** Without an artificial delay, `gather` took 178.8 ms compared with 190.7 ms sequentially (0.94x). The 11.9 ms difference is smaller than the larger spread of 39.4 ms, so this is not convincing evidence of an improvement.
+- **With a pretend slow disk (`SLOW_READ = 0.2`):** One book was still not meaningfully faster with one thread hop. However, processing all three books with `gather` took 418.5 ms compared with 910.2 ms sequentially (0.46x). This demonstrates that independent waits can overlap when there is substantial waiting time. It does not show that ordinary local-file ingestion benefits from async.
 
 ## Decision
 
-Ingestion stays synchronous: no async variant was at least 10% faster on every fixture by more than the spread, which was my rule. The async code stays in `scripts/` as the evidence and is not part of the package.
+Ingestion stays synchronous. No async variant met my decision rule: at least 10% faster on every fixture, with the improvement exceeding the larger measurement spread.
+
+The one-thread-hop version did not provide a reliable improvement, and a hop per line was substantially slower. The `gather` result only became convincingly faster when I introduced an artificial 0.2-second wait per book.
+
+The experimental async implementations stay in `scripts/` as evidence and are not included in the package.
 
 ## What would change my mind
 
