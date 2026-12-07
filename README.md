@@ -107,6 +107,7 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy src tests
 uv run pytest
+uv run python scripts/check_install.py 
 ```
 
 ## Test data
