@@ -118,3 +118,18 @@ def test_an_output_folder_that_does_not_exist_fails_with_status_1(
     failed = events(capsys)[-1]
     assert failed["kind"] == "FileNotFoundError"
     assert "no_such_folder" in str(failed["error"])
+
+
+def test_a_failed_run_creates_no_output_file(tmp_path: Path) -> None:
+    book = tmp_path / "notes.txt"
+    book.write_text("Just some words.\n", encoding="utf-8")
+    assert main(["parse", str(book), "--out", str(tmp_path / "units.jsonl")]) == 1
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["notes.txt"]
+
+
+def test_a_failure_half_way_leaves_the_old_output_as_it_was(tmp_path: Path) -> None:
+    out = tmp_path / "units.jsonl"
+    out.write_text("old\n", encoding="utf-8")
+    assert main(["parse", str(book_with_a_bad_byte(tmp_path)), "--out", str(out)]) == 1
+    assert out.read_text(encoding="utf-8") == "old\n"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["bad.txt", "units.jsonl"]

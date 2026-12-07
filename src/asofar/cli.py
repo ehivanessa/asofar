@@ -1,7 +1,7 @@
 """The `asofar` command line: `asofar parse BOOK --out UNITS`."""
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from importlib.metadata import version
 from pathlib import Path
 
@@ -10,6 +10,7 @@ import structlog
 from asofar.errors import AsofarError
 from asofar.files import open_book
 from asofar.logs import LEVELS, configure_logging
+from asofar.models import TextUnit
 from asofar.parser import parse
 
 # Exit statuses. A wrong command line makes argparse exit with 2 by itself.
@@ -42,16 +43,32 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def write_units(units: Iterable[TextUnit], out: Path) -> int:
+    """Write one JSON object per unit to `out` and return how many were written.
+
+    The units go to a `.partial` file next to `out`, and that file replaces `out` only once every
+    unit is written. A run that fails half-way leaves `out` as it was, and no partial file.
+    """
+    partial = out.with_name(out.name + ".partial")
+    count = 0
+    try:
+        with partial.open("w", encoding="utf-8", newline="\n") as file:
+            for unit in units:
+                file.write(unit.model_dump_json() + "\n")
+                count += 1
+        partial.replace(out)
+    finally:
+        partial.unlink(missing_ok=True)
+    return count
+
+
 def run_parse(book: Path, out: Path) -> int:
     """Write the units of `book` to `out`, one JSON object per line, and return the exit status."""
     with structlog.contextvars.bound_contextvars(book=book.name):
         log.info("parse_started", out=str(out))
-        count = 0
         try:
-            with open_book(book) as lines, out.open("w", encoding="utf-8", newline="\n") as file:
-                for unit in parse(lines):
-                    file.write(unit.model_dump_json() + "\n")
-                    count += 1
+            with open_book(book) as lines:
+                count = write_units(parse(lines), out)
         except (AsofarError, OSError) as error:
             # open_book has already turned the book's own file errors into AsofarErrors, so an
             # OSError that gets this far belongs to the output file.
