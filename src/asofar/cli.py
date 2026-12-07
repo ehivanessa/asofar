@@ -7,6 +7,7 @@ from pathlib import Path
 
 import structlog
 
+from asofar.errors import AsofarError
 from asofar.files import open_book
 from asofar.logs import LEVELS, configure_logging
 from asofar.parser import parse
@@ -46,10 +47,16 @@ def run_parse(book: Path, out: Path) -> int:
     with structlog.contextvars.bound_contextvars(book=book.name):
         log.info("parse_started", out=str(out))
         count = 0
-        with open_book(book) as lines, out.open("w", encoding="utf-8", newline="\n") as file:
-            for unit in parse(lines):
-                file.write(unit.model_dump_json() + "\n")
-                count += 1
+        try:
+            with open_book(book) as lines, out.open("w", encoding="utf-8", newline="\n") as file:
+                for unit in parse(lines):
+                    file.write(unit.model_dump_json() + "\n")
+                    count += 1
+        except (AsofarError, OSError) as error:
+            # open_book has already turned the book's own file errors into AsofarErrors, so an
+            # OSError that gets this far belongs to the output file.
+            log.error("parse_failed", error=str(error), kind=type(error).__name__)
+            return FAILURE
         log.info("parse_finished", units=count)
     return SUCCESS
 

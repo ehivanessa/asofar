@@ -60,3 +60,61 @@ def test_a_missing_option_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -
         main(["parse", str(MODEST)])
     assert raised.value.code == 2
     assert "--out" in capsys.readouterr().err
+
+
+def events(capsys: pytest.CaptureFixture[str]) -> list[dict[str, object]]:
+    """The log lines the command wrote to stderr, each one parsed from JSON."""
+    return [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+
+
+def book_with_a_bad_byte(folder: Path) -> Path:
+    """A copy of A Modest Proposal with one byte that is not UTF-8, half-way through."""
+    data = MODEST.read_bytes()
+    middle = len(data) // 2
+    book = folder / "bad.txt"
+    book.write_bytes(data[:middle] + b"\xff" + data[middle:])
+    return book
+
+
+def test_a_missing_book_fails_with_status_1_and_says_why(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "units.jsonl"
+    assert main(["parse", str(tmp_path / "nope.txt"), "--out", str(out)]) == 1
+    failed = events(capsys)[-1]
+    assert failed["event"] == "parse_failed"
+    assert failed["level"] == "error"
+    assert failed["kind"] == "BookNotFoundError"
+    assert failed["book"] == "nope.txt"
+    assert "no such file" in str(failed["error"])
+
+
+def test_a_text_that_is_not_a_gutenberg_book_fails_with_status_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    book = tmp_path / "notes.txt"
+    book.write_text("Just some words.\nNo markers here.\n", encoding="utf-8")
+    assert main(["parse", str(book), "--out", str(tmp_path / "units.jsonl")]) == 1
+    failed = events(capsys)[-1]
+    assert failed["kind"] == "MalformedBookError"
+    assert "START marker" in str(failed["error"])
+
+
+def test_a_book_that_is_not_utf8_fails_with_status_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    book = book_with_a_bad_byte(tmp_path)
+    assert main(["parse", str(book), "--out", str(tmp_path / "units.jsonl")]) == 1
+    failed = events(capsys)[-1]
+    assert failed["kind"] == "BookEncodingError"
+    assert "not valid UTF-8" in str(failed["error"])
+
+
+def test_an_output_folder_that_does_not_exist_fails_with_status_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "no_such_folder" / "units.jsonl"
+    assert main(["parse", str(MODEST), "--out", str(out)]) == 1
+    failed = events(capsys)[-1]
+    assert failed["kind"] == "FileNotFoundError"
+    assert "no_such_folder" in str(failed["error"])
