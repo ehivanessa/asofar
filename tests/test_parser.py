@@ -1,5 +1,9 @@
+from pathlib import Path
+
 import pytest
 
+from asofar.errors import MalformedBookError
+from asofar.files import open_book
 from asofar.parser import paragraphs, parse, strip_boilerplate, with_offsets
 
 BOOK = [
@@ -30,7 +34,7 @@ def test_only_the_lines_between_the_markers_are_kept() -> None:
 
 
 def test_text_without_a_start_marker_is_an_error() -> None:
-    with pytest.raises(ValueError, match="START"):
+    with pytest.raises(MalformedBookError, match="START"):
         list(strip_boilerplate(with_offsets(["just text\n"])))
 
 
@@ -80,5 +84,17 @@ def test_other_spellings_of_a_heading_are_still_headings() -> None:
 
 def test_a_missing_start_marker_is_reported_when_the_first_unit_is_asked_for() -> None:
     units = parse(["just text\n"])
-    with pytest.raises(ValueError, match="START"):
+    with pytest.raises(MalformedBookError, match="START"):
         next(units)
+
+
+def test_an_empty_text_is_malformed() -> None:
+    with pytest.raises(MalformedBookError, match="START"):
+        list(parse([]))
+
+
+def test_a_file_without_markers_is_malformed(tmp_path: Path) -> None:
+    path = tmp_path / "notes.txt"
+    path.write_text("just some notes\n", encoding="utf-8")
+    with pytest.raises(MalformedBookError), open_book(path) as lines:
+        list(parse(lines))

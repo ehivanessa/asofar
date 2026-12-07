@@ -7,8 +7,8 @@ you have already read. Register a book, tell it where you are, and ask
 anything. It answers with citations to passages you have already seen, and
 when the answer lies ahead of your position it says so rather than spoiling it.
 
-**Status:** early development. The data models and the streaming text parser are in; the
-`parse` command-line tool is next.
+**Status:** early development. The data models, the streaming text parser and the `asofar parse`
+command-line tool are in; the service that wraps them is next.
 
 ## The problem
 
@@ -63,6 +63,39 @@ book were kept. Run `uv run pytest tests/test_streaming.py -s` to see the number
 
 Where the parser gets real books wrong is listed in
 [docs/parser-failure-modes.md](docs/parser-failure-modes.md).
+
+## Command line
+
+`asofar parse` splits a Project Gutenberg text into units and writes them as
+[JSON Lines](https://jsonlines.org/): one `TextUnit` per line, in book order. With the package
+installed (`pip install .` in a clone of this repository), from the repository root:
+
+```bash
+asofar parse tests/fixtures/a_modest_proposal.txt --out units.jsonl
+head -n 1 units.jsonl
+```
+
+```text
+{"sequence":0,"chapter_number":null,"chapter_title":null,"content":"A Modest Proposal","char_start":885,"char_end":902}
+```
+
+The units go to the file and nowhere else. What the command reports goes to standard error, one
+JSON object per event, so it never mixes with data you pipe on:
+
+```text
+{"out": "units.jsonl", "event": "parse_started", "book": "a_modest_proposal.txt", "level": "info", "timestamp": "2026-12-07T10:31:02.113452Z"}
+{"units": 37, "event": "parse_finished", "book": "a_modest_proposal.txt", "level": "info", "timestamp": "2026-12-07T10:31:02.131190Z"}
+```
+
+The exit status says how it went:
+
+| Status | Meaning |
+|---|---|
+| 0 | every unit was written |
+| 1 | a failure asofar expects: the book is missing, is not valid UTF-8 or has no Gutenberg START marker, or the output cannot be written. A `parse_failed` event says which, and an existing output file is left as it was |
+| 2 | the command line is wrong |
+
+`--log-level ERROR` logs failures only, and `asofar --version` prints the installed version.
 
 ## Development
 

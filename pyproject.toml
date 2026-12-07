@@ -9,10 +9,11 @@ authors = [
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.14.4",
+    "structlog>=26.1.0",
 ]
 
 [project.scripts]
-asofar = "asofar:main"
+asofar = "asofar.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
